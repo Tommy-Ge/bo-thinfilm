@@ -1,0 +1,24 @@
+[project]
+name = "bofilm"
+version = "0.1.0"
+description = "Bayesian optimisation for few, expensive, noisy experiments: a from-scratch GP + EI/UCB against random and Latin-hypercube search"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.26",
+    "scipy>=1.11",
+    "matplotlib>=3.8",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "scikit-learn>=1.4"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
