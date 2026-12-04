@@ -125,3 +125,18 @@ def test_ei_and_ucb_share_the_initial_design():
     a = run_bo(BRANIN, budget=6, n_init=5, noise_sd=0.0, seed=4, acq="ei", n_cand=200)
     b = run_bo(BRANIN, budget=6, n_init=5, noise_sd=0.0, seed=4, acq="ucb", n_cand=200)
     assert np.allclose(np.array(a["X"])[:5], np.array(b["X"])[:5])
+
+
+def test_confirmation_round_spends_the_budget_and_picks_a_candidate():
+    from bofilm.loop import confirm, run_bo_confirm, run_bo_replicated
+    o = thinfilm()
+    X = np.random.default_rng(6).random((15, 4))
+    f = o(X)
+    y = f + 0.1 * np.random.default_rng(7).standard_normal(15)
+    r = confirm(o, X, y, f, 0.1, seed=0, k=3, r=3)
+    assert r["final_regret"] in r["candidate_regrets"] and len(r["candidate_regrets"]) == 3
+    # with no noise the round must pick the best of its candidates
+    r0 = confirm(o, X, f, f, 0.0, seed=0, k=3, r=3)
+    assert r0["final_regret"] == min(r0["candidate_regrets"])
+    assert "final_regret" in run_bo_confirm(o, 14, 8, 0.1, 0, k=2, r=2)
+    assert "final_regret" in run_bo_replicated(o, 12, 8, 0.1, 0, reps=2)

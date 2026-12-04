@@ -77,3 +77,32 @@ Regret = f(recommended) − f_min, where the recommended point is the tried poin
 | branin_2d | 0.1 | random | 20 | 0.851 [0.49, 2.48] | 0.851 [0.49, 2.48] | 0.801 | > 40 | 5% | – |
 | branin_6d | 0.1 | ei | 20 | 0.0538 [0.0281, 0.111] | 0.0538 [0.0281, 0.111] | 0.0296 | 31 | 75% | 2.9e-05 |
 | branin_6d | 0.1 | random | 20 | 0.565 [0.133, 1.62] | 0.565 [0.133, 1.62] | 0.565 | > 40 | 20% | – |
+
+## B5: replicate measurements, 40 measurements in total (thin film)
+
+| noise sd | strategy | measurements | final regret median [IQR] | regret ≤ 0.1 | vs EI (lowest observed): p | vs EI (GP pick): p |
+|---|---|---|---|---|---|---|
+| 0.05 | ei (lowest observed) | 40 EI | 0.0865 [0.0238, 0.102] | 70% | – | 0.38 |
+| 0.05 | ei (GP pick) | 40 EI | 0.0712 [0.0138, 0.0946] | 85% | 0.38 | – |
+| 0.05 | lhs (lowest observed) | 40 LHS | 0.187 [0.134, 0.229] | 20% | 2.6e-05 | 1.4e-05 |
+| 0.05 | lhs (GP pick) | 40 LHS | 0.172 [0.134, 0.253] | 20% | 2.9e-05 | 1.6e-05 |
+| 0.05 | ei_confirm3x3 | 31 EI + 3×3 confirm | 0.0987 [0.0233, 0.111] | 50% | 0.51 | 0.13 |
+| 0.05 | ei_confirm5x2 | 30 EI + 5×2 confirm | 0.09 [0.0271, 0.118] | 65% | 0.46 | 0.16 |
+| 0.05 | ei_rep2 | 20 EI points × 2 replicates | 0.168 [0.111, 0.216] | 15% | 4.2e-05 | 1.3e-05 |
+| 0.05 | lhs_confirm3x3 | 31 LHS + 3×3 confirm | 0.192 [0.166, 0.248] | 10% | 5.2e-06 | 3.5e-06 |
+| 0.15 | ei (lowest observed) | 40 EI | 0.136 [0.113, 0.169] | 20% | – | 0.96 |
+| 0.15 | ei (GP pick) | 40 EI | 0.141 [0.0974, 0.157] | 30% | 0.96 | – |
+| 0.15 | lhs (lowest observed) | 40 LHS | 0.234 [0.188, 0.329] | 5% | 0.00012 | 0.00022 |
+| 0.15 | lhs (GP pick) | 40 LHS | 0.198 [0.146, 0.275] | 15% | 0.015 | 0.018 |
+| 0.15 | ei_confirm3x3 | 31 EI + 3×3 confirm | 0.155 [0.134, 0.195] | 10% | 0.16 | 0.19 |
+| 0.15 | ei_confirm5x2 | 30 EI + 5×2 confirm | 0.187 [0.128, 0.22] | 10% | 0.074 | 0.076 |
+| 0.15 | ei_rep2 | 20 EI points × 2 replicates | 0.164 [0.141, 0.247] | 15% | 0.06 | 0.064 |
+| 0.15 | lhs_confirm3x3 | 31 LHS + 3×3 confirm | 0.192 [0.166, 0.261] | 10% | 0.0071 | 0.009 |
+| 0.3 | ei (lowest observed) | 40 EI | 0.248 [0.183, 0.332] | 0% | – | 0.84 |
+| 0.3 | ei (GP pick) | 40 EI | 0.24 [0.204, 0.295] | 0% | 0.84 | – |
+| 0.3 | lhs (lowest observed) | 40 LHS | 0.268 [0.201, 0.439] | 5% | 0.34 | 0.42 |
+| 0.3 | lhs (GP pick) | 40 LHS | 0.207 [0.146, 0.294] | 15% | 0.35 | 0.44 |
+| 0.3 | ei_confirm3x3 | 31 EI + 3×3 confirm | 0.243 [0.21, 0.308] | 0% | 0.65 | 0.67 |
+| 0.3 | ei_confirm5x2 | 30 EI + 5×2 confirm | 0.248 [0.215, 0.294] | 10% | 0.92 | 0.84 |
+| 0.3 | ei_rep2 | 20 EI points × 2 replicates | 0.232 [0.171, 0.439] | 10% | 0.95 | 0.99 |
+| 0.3 | lhs_confirm3x3 | 31 LHS + 3×3 confirm | 0.234 [0.182, 0.365] | 10% | 0.99 | 1 |

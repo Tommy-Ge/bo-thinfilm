@@ -96,3 +96,56 @@ def _finish(obj: Objective, X, y, f, seed: int) -> dict:
         "X": X.tolist(),
         "y": y.tolist(),
     }
+
+
+# --- Replicate measurements (B5) ----------------------------------------------------------------
+# All strategies below spend the same total number of measurements as plain BO, so the
+# comparison asks: given a fixed budget, is it better to explore more or to measure again?
+
+
+def confirm(obj: Objective, X, y, f, noise_sd: float, seed: int, k: int, r: int) -> dict:
+    """Confirmation round: fit a GP to the data, take the k tried points with the lowest
+    posterior mean, measure each of them r more times, and recommend the candidate whose
+    measurements (the original one plus the r replicates) have the lowest mean.
+    Uses k * r extra measurements."""
+    X, y, f = np.asarray(X), np.asarray(y), np.asarray(f)
+    gp = GP().fit(X, y, np.random.default_rng(40_000 + seed))
+    cand = np.argsort(gp.predict(X)[0])[:k]
+    rng = np.random.default_rng(50_000 + seed)
+    means = [(y[i] + (f[i] + noise_sd * rng.standard_normal(r)).sum()) / (r + 1) for i in cand]
+    pick = cand[int(np.argmin(means))]
+    return {"final_regret": float(f[pick] - obj.f_min),
+            "candidate_regrets": [float(f[i] - obj.f_min) for i in cand],
+            "search_best_regret": float(f.min() - obj.f_min),
+            "search_best_in_candidates": bool(int(np.argmin(f)) in set(cand.tolist()))}
+
+
+def _with_f(obj: Objective, run: dict) -> tuple:
+    X = np.asarray(run["X"])
+    return X, np.asarray(run["y"]), obj(X)
+
+
+def run_bo_confirm(obj: Objective, budget: int, n_init: int, noise_sd: float, seed: int,
+                   k: int, r: int, acq: str = "ei") -> dict:
+    """BO for budget - k r measurements, then a k x r confirmation round."""
+    run = run_bo(obj, budget - k * r, n_init, noise_sd, seed, acq=acq)
+    return confirm(obj, *_with_f(obj, run), noise_sd, seed, k, r)
+
+
+def run_lhs_confirm(obj: Objective, budget: int, noise_sd: float, seed: int,
+                    k: int, r: int) -> dict:
+    """A (budget - k r)-point Latin hypercube, then the same confirmation round."""
+    rng = np.random.default_rng(30_000 + seed)
+    X = lhs(budget - k * r, obj.dim, 1000 * seed + budget - k * r)
+    y, f = _observe(obj, X, noise_sd, rng)
+    return confirm(obj, X, y, f, noise_sd, seed, k, r)
+
+
+def run_bo_replicated(obj: Objective, budget: int, n_init: int, noise_sd: float, seed: int,
+                      reps: int, acq: str = "ei") -> dict:
+    """Measure every chosen point ``reps`` times and work with the averages: budget / reps
+    distinct points, each with noise sd / sqrt(reps). Averaging Gaussian noise is exactly
+    equivalent to observing once with the reduced noise, which is how it is simulated.
+    The recommendation is the point with the lowest average."""
+    run = run_bo(obj, budget // reps, max(2, n_init // reps), noise_sd / np.sqrt(reps), seed, acq=acq)
+    return {"final_regret": run["regret_rec"][-1], "final_regret_gp": run["final_regret_gp"]}

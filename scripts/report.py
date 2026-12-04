@@ -148,6 +148,60 @@ def fig_dimension(g, tag):
     return path
 
 
+def b5_table(b2, b5) -> str:
+    """Final regret under a fixed total of 40 measurements, B2 baselines vs B5 strategies."""
+    rows = {}
+    for r in b2:
+        if r["method"] in ("ei", "lhs"):
+            rows.setdefault((r["noise"], f"{r['method']} (lowest observed)"), []).append(r["regret_rec"][-1])
+            rows.setdefault((r["noise"], f"{r['method']} (GP pick)"), []).append(r["final_regret_gp"])
+    for r in b5:
+        rows.setdefault((r["noise"], r["method"]), []).append(r["final_regret"])
+    desc = {"ei (lowest observed)": "40 EI", "ei (GP pick)": "40 EI", "lhs (lowest observed)": "40 LHS",
+            "lhs (GP pick)": "40 LHS", "ei_confirm3x3": "31 EI + 3×3 confirm",
+            "ei_confirm5x2": "30 EI + 5×2 confirm", "ei_rep2": "20 EI points × 2 replicates",
+            "lhs_confirm3x3": "31 LHS + 3×3 confirm"}
+    lines = ["| noise sd | strategy | measurements | final regret median [IQR] | regret ≤ 0.1 | "
+             "vs EI (lowest observed): p | vs EI (GP pick): p |", "|---|---|---|---|---|---|---|"]
+    for noise in sorted({k[0] for k in rows}):
+        base1 = np.array(rows[(noise, "ei (lowest observed)")])
+        base2 = np.array(rows[(noise, "ei (GP pick)")])
+        for name in desc:
+            if (noise, name) not in rows:
+                continue
+            v = np.array(rows[(noise, name)])
+            p1 = "–" if name == "ei (lowest observed)" else f"{mannwhitneyu(v, base1).pvalue:.2g}"
+            p2 = "–" if name == "ei (GP pick)" else f"{mannwhitneyu(v, base2).pvalue:.2g}"
+            lines.append(f"| {noise} | {name} | {desc[name]} | {fmt_med_iqr(v)} | {np.mean(v <= THRESHOLD):.0%} | {p1} | {p2} |")
+    return "\n".join(lines)
+
+
+def fig_b5(b2, b5, tag):
+    names = ["ei (lowest observed)", "ei (GP pick)", "ei_confirm3x3", "ei_confirm5x2", "ei_rep2",
+             "lhs (GP pick)", "lhs_confirm3x3"]
+    noises = sorted({r["noise"] for r in b5})
+    fig, axes = plt.subplots(1, len(noises), figsize=(4.4 * len(noises), 3.8), sharey=True)
+    for ax, noise in zip(axes, noises):
+        data = []
+        for name in names:
+            if name.endswith("(lowest observed)") or name.endswith("(GP pick)"):
+                meth = name.split(" ")[0]
+                key = "regret_rec" if "lowest" in name else "final_regret_gp"
+                v = [(r[key][-1] if key == "regret_rec" else r[key]) for r in b2
+                     if r["method"] == meth and r["noise"] == noise]
+            else:
+                v = [r["final_regret"] for r in b5 if r["method"] == name and r["noise"] == noise]
+            data.append(np.maximum(v, FLOOR))
+        ax.boxplot(data, vert=False, tick_labels=names, showfliers=True)
+        ax.axvline(THRESHOLD, color="k", ls=":", lw=1)
+        ax.set_xscale("log")
+        ax.set(title=f"noise sd = {noise}", xlabel="final regret (40 measurements)")
+    path = FIGURES / f"b5_replicates{tag}.png"
+    fig.savefig(path, dpi=150, bbox_inches="tight")
+    plt.close(fig)
+    return path
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--quick", action="store_true")
@@ -159,7 +213,7 @@ def main() -> None:
     parts = [f"# Summary ({'quick' if tag else 'full'} run)",
              f"Regret = f(recommended) − f_min, where the recommended point is the tried point with the "
              f"lowest *observed* value. Threshold for 'good enough': {THRESHOLD}."]
-    b1, b2, b3, b4 = (load(n) for n in ("b1", "b2", "b3", "b4"))
+    b1, b2, b3, b4, b5 = (load(n) for n in ("b1", "b2", "b3", "b4", "b5"))
     if b1:
         g = groups(b1)
         parts += ["## B1: standard test functions", summary_table(g)]
@@ -176,6 +230,9 @@ def main() -> None:
         parts += ["## B4: Branin embedded in D dimensions (D − 2 irrelevant), 40 experiments",
                   summary_table(g)]
         print(fig_curves(g, "b4", tag), fig_dimension(g, tag))
+    if b2 and b5:
+        parts += ["## B5: replicate measurements, 40 measurements in total (thin film)", b5_table(b2, b5)]
+        print(fig_b5(b2, b5, tag))
     (RESULTS / f"summary{tag}.md").write_text("\n\n".join(parts) + "\n")
     print(f"results/summary{tag}.md")
 

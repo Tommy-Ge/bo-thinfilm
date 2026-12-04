@@ -18,7 +18,8 @@ import time  # noqa: E402
 from concurrent.futures import ProcessPoolExecutor  # noqa: E402
 from pathlib import Path  # noqa: E402
 
-from bofilm.loop import run_bo, run_lhs, run_random  # noqa: E402
+from bofilm.loop import (  # noqa: E402
+    run_bo, run_bo_confirm, run_bo_replicated, run_lhs, run_lhs_confirm, run_random)
 from bofilm.objectives import get  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -57,7 +58,21 @@ def tasks_b4(seeds):
                 yield dict(obj=f"branin_{D}d", method=m, noise=0.1, seed=s, budget=40, n_init=D + 1)
 
 
-EXPERIMENTS = {"b1": tasks_b1, "b2": tasks_b2, "b3": tasks_b3, "b4": tasks_b4}
+B5_METHODS = ("ei_confirm3x3", "ei_confirm5x2", "ei_rep2", "lhs_confirm3x3")
+
+
+def tasks_b5(seeds):
+    """B5: replicate measurements on the thin film, same total of 40 measurements.
+    ei_confirmKxR: EI for 40 - K R measurements, then re-measure the K best (by GP mean) R times.
+    ei_rep2: every point measured twice (20 points). lhs_confirm3x3: LHS + the same round.
+    The plain EI and LHS baselines are B2's runs."""
+    for noise in (0.05, 0.15, 0.3):
+        for m in B5_METHODS:
+            for s in seeds:
+                yield dict(obj="thinfilm", method=m, noise=noise, seed=s, budget=40, n_init=8)
+
+
+EXPERIMENTS = {"b1": tasks_b1, "b2": tasks_b2, "b3": tasks_b3, "b4": tasks_b4, "b5": tasks_b5}
 
 
 def run_one(t: dict) -> dict:
@@ -71,6 +86,14 @@ def run_one(t: dict) -> dict:
         r = run_random(obj, t["budget"], t["noise"], t["seed"])
     elif m == "lhs":
         r = run_lhs(obj, t["budget"], t["noise"], t["seed"])
+    elif m.startswith(("ei_confirm", "lhs_confirm")):
+        k, rr = (int(v) for v in m.split("confirm")[1].split("x"))
+        if m.startswith("ei"):
+            r = run_bo_confirm(obj, t["budget"], t["n_init"], t["noise"], t["seed"], k, rr)
+        else:
+            r = run_lhs_confirm(obj, t["budget"], t["noise"], t["seed"], k, rr)
+    elif m.startswith("ei_rep"):
+        r = run_bo_replicated(obj, t["budget"], t["n_init"], t["noise"], t["seed"], int(m[len("ei_rep"):]))
     else:
         raise ValueError(m)
     r.pop("X", None)
